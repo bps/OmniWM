@@ -383,7 +383,8 @@ final class AXFrameApplicationLedger {
                 if terminalObserver == nil || isRetry {
                     return AXFrameEnqueueDecision()
                 }
-            } else if let cachedState,
+            } else if pendingFrame == nil,
+                      let cachedState,
                       frameWithinConvergence(state: cachedState, target: frame),
                       !hasRecentFailure,
                       !shouldReverifyAssumedFrame

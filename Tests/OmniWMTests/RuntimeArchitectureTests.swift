@@ -2854,6 +2854,39 @@ final class RuntimeArchitectureTests: XCTestCase {
     }
 
     @MainActor
+    func testAXFrameLedgerEnqueuesReturnToCachedFrameWhenDifferentFrameIsPending() throws {
+        let ledger = AXFrameApplicationLedger()
+        let window = AXWindowRef(element: AXUIElementCreateApplication(getpid()), windowId: 10)
+        let fullscreenFrame = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        let shiftedFrame = CGRect(x: -600, y: 0, width: 1200, height: 800)
+        ledger.confirmFrameWrite(for: 10, frame: fullscreenFrame)
+
+        let shiftedDecision = ledger.prepareFrameApplication(
+            pid: getpid(),
+            windowId: 10,
+            expectedWindow: window,
+            frame: shiftedFrame,
+            isRetry: false,
+            terminalObserver: nil
+        )
+        _ = try XCTUnwrap(shiftedDecision.request)
+        XCTAssertEqual(ledger.pendingFrameWrite(for: 10), shiftedFrame)
+
+        let restoreDecision = ledger.prepareFrameApplication(
+            pid: getpid(),
+            windowId: 10,
+            expectedWindow: window,
+            frame: fullscreenFrame,
+            isRetry: false,
+            terminalObserver: nil
+        )
+
+        let restoreRequest = try XCTUnwrap(restoreDecision.request)
+        XCTAssertEqual(restoreRequest.frame, fullscreenFrame)
+        XCTAssertEqual(ledger.pendingFrameWrite(for: 10), fullscreenFrame)
+    }
+
+    @MainActor
     func testAXFrameLedgerRekeysPendingRequestBeforeCompletion() throws {
         let ledger = AXFrameApplicationLedger()
         let frame = CGRect(x: 10, y: 20, width: 300, height: 200)
