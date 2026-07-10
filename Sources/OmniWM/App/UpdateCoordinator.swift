@@ -143,6 +143,11 @@ struct GitHubReleaseService: GitHubReleaseFetching, Sendable {
     }
 }
 
+private func defaultGitHubReleaseUserAgent() -> String {
+    let version = Bundle.main.appVersion ?? "unknown"
+    return "OmniWM/\(version)"
+}
+
 @MainActor
 final class UpdateCoordinator: AppUpdateCoordinating {
     private enum AutomaticCheckSource {
@@ -171,7 +176,7 @@ final class UpdateCoordinator: AppUpdateCoordinating {
         settings: SettingsStore,
         runtimeState: RuntimeStateStore = RuntimeStateStore(),
         releaseService: any GitHubReleaseFetching = GitHubReleaseService(
-            userAgent: "OmniWM/\(Bundle.main.appVersion ?? "unknown")"
+            userAgent: defaultGitHubReleaseUserAgent()
         ),
         currentVersionProvider: @escaping () -> ReleaseVersion? = { Bundle.main.releaseVersion },
         currentVersionStringProvider: @escaping () -> String = { Bundle.main.appVersion ?? "Unknown" },
