@@ -420,6 +420,60 @@ final class NiriAdmissionRestoreStateTests: XCTestCase {
         XCTAssertEqual(restoreIntent.niriPlacement?.window, expectedWindowState)
     }
 
+    func testResolvedNiriPlacementSchedulesCatalogSave() async throws {
+        let controller = Self.controller()
+        let workspaceId = try XCTUnwrap(
+            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
+        )
+        controller.niriLayoutHandler.enableNiriLayout()
+
+        let token = WindowToken(pid: 806, windowId: 96)
+        let metadata = ManagedReplacementMetadata(
+            bundleId: "com.example.persisted-placement",
+            workspaceId: workspaceId,
+            mode: .tiling,
+            role: kAXWindowRole as String,
+            subrole: kAXStandardWindowSubrole as String,
+            title: "Persist Placement",
+            windowLevel: 0,
+            parentWindowId: nil,
+            frame: CGRect(x: 10, y: 20, width: 700, height: 500)
+        )
+        _ = controller.workspaceManager.addWindow(
+            AXWindowRef(element: AXUIElementCreateApplication(token.pid), windowId: token.windowId),
+            pid: token.pid,
+            windowId: token.windowId,
+            to: workspaceId,
+            managedReplacementMetadata: metadata
+        )
+
+        let engine = try XCTUnwrap(controller.niriEngine)
+        var resolvedPlacement: PersistedNiriPlacement?
+        controller.workspaceManager.withEngineMutationScope {
+            let node = engine.addWindow(token: token, to: workspaceId, afterSelection: nil)
+            guard let column = engine.column(of: node) else {
+                XCTFail("Expected Niri column")
+                return
+            }
+            column.width = .proportion(0.73)
+            resolvedPlacement = engine.persistedPlacements(in: workspaceId)[token]
+        }
+        let placement = try XCTUnwrap(resolvedPlacement)
+
+        controller.workspaceManager.setNiriRestorePlacements([token: placement])
+
+        for _ in 0 ..< 40 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            let persistedPlacement = controller.settings.loadPersistedWindowRestoreCatalog().entries
+                .first { $0.identity?.windowId == token.windowId }?
+                .restoreIntent.niriPlacement
+            if persistedPlacement == placement {
+                return
+            }
+        }
+        XCTFail("Expected resolved Niri placement to be saved without an explicit flush")
+    }
+
     func testEngineReplacementCapturesLiveSizing() throws {
         let controller = Self.controller()
         let workspaceId = try XCTUnwrap(

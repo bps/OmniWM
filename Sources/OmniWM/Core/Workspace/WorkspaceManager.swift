@@ -2270,6 +2270,7 @@ final class WorkspaceManager {
                 source: .workspaceManager
             )
         )
+        schedulePersistedWindowRestoreCatalogSave()
     }
 
     func managedReplacementMetadata(for token: WindowToken) -> ManagedReplacementMetadata? {
