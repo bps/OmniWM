@@ -369,6 +369,7 @@ final class AXEventHandler {
     private static let managedReplacementGraceDelay: Duration = .milliseconds(150)
     static let stabilizationRetryDelay: Duration = .milliseconds(100)
     static let postCreateLifecycleVerificationDelay: Duration = .milliseconds(75)
+    static let nativeTabReconciliationDelay: Duration = .milliseconds(150)
     static let createdWindowRetryLimit = 5
     static let createPlacementContextTTL: TimeInterval = 15
     private static let activationRetryLimit = 5
@@ -393,6 +394,7 @@ final class AXEventHandler {
     private var pendingWindowRuleReevaluationTargets: Set<WindowRuleReevaluationTarget> = []
     private var pendingWindowRuleReevaluationGeneration: UInt64 = 0
     var pendingPostCreateLifecycleVerificationTasks: [WindowToken: Task<Void, Never>] = [:]
+    var pendingNativeTabReconciliationTasks: [pid_t: Task<Void, Never>] = [:]
     var pendingPostCreateLifecycleVerificationOwners: [WindowToken: UInt64] = [:]
     var nextPostCreateLifecycleVerificationOwner: UInt64 = 1
     var admissionRetryStateByWindowId: [UInt32: AdmissionRetryState] = [:]
@@ -442,6 +444,7 @@ final class AXEventHandler {
         endWindowCloseFocusRecovery(reason: "cleanup")
         cancelSameAppCloseProbe(reason: "cleanup")
         resetPostCreateLifecycleVerificationState()
+        resetNativeTabReconciliationState()
         resetCreatedWindowRetryState()
         terminalFrameFailureStateByWindowId.removeAll()
         admissionQuarantineByWindowId.removeAll()
@@ -2384,6 +2387,9 @@ final class AXEventHandler {
            !controller.workspaceManager.isNonManagedFocusActive
         {
             controller.moveMouseToWindow(entry.token, preferredFrame: preferredMouseFrame)
+        }
+        if source == .focusedWindowChanged {
+            scheduleNativeTabReconciliation(for: entry.pid)
         }
     }
 

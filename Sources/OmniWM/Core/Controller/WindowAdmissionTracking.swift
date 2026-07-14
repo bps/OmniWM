@@ -163,6 +163,79 @@ extension AXEventHandler {
               !Task.isCancelled
         else { return }
         controller.axManager.bindManagedWindows(controller.workspaceManager.entries(forPid: pid))
+        scheduleNativeTabReconciliation(for: pid)
+    }
+
+    func scheduleNativeTabReconciliation(for pid: pid_t) {
+        pendingNativeTabReconciliationTasks[pid]?.cancel()
+        pendingNativeTabReconciliationTasks[pid] = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: Self.nativeTabReconciliationDelay)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled,
+                  let self,
+                  let controller = self.controller,
+                  controller.hasStartedServices,
+                  let app = NSRunningApplication(processIdentifier: pid)
+            else {
+                return
+            }
+            let snapshot = await controller.axManager.windowEnumerationSnapshot(for: app)
+            guard !Task.isCancelled else { return }
+            self.pendingNativeTabReconciliationTasks[pid] = nil
+            self.reconcileNativeTabBackingWindows(pid: pid, snapshot: snapshot)
+        }
+    }
+
+    private func reconcileNativeTabBackingWindows(
+        pid: pid_t,
+        snapshot: AXManager.AppWindowEnumerationSnapshot
+    ) {
+        guard snapshot.succeeded,
+              !snapshot.nativeTabTitles.isEmpty,
+              let controller,
+              !controller.hiddenAppPIDs.contains(pid)
+        else {
+            return
+        }
+
+        let topLevelWindowIds = Set(snapshot.windows.map(\.2))
+        let candidates: [NativeTabBackingWindowCandidate] = controller.workspaceManager.entries(forPid: pid)
+            .compactMap { entry in
+                guard entry.layoutReason == .standard,
+                      entry.lifecyclePhase != .replacing,
+                      entry.lifecyclePhase != .destroyed
+                else {
+                    return nil
+                }
+                let windowId = UInt32(exactly: entry.windowId)
+                let title = entry.managedReplacementMetadata?.title
+                    ?? windowId.flatMap { AXWindowService.titlePreferFast(windowId: $0) }
+                return NativeTabBackingWindowCandidate(
+                    token: entry.token,
+                    title: title,
+                    isOnKnownInactiveSpace: controller.workspaceManager.spaceTopology
+                        .isWindowOnKnownInactiveSpace(entry.windowId)
+                )
+            }
+        let staleTokens = NativeTabBackingWindowReconciler.staleTokens(
+            candidates: candidates,
+            topLevelWindowIds: topLevelWindowIds,
+            nativeTabTitles: snapshot.nativeTabTitles
+        )
+        for token in staleTokens {
+            guard let entry = controller.workspaceManager.entry(for: token) else { continue }
+            retireManagedWindowFromAuthoritativeRescan(entry)
+        }
+    }
+
+    func resetNativeTabReconciliationState() {
+        for task in pendingNativeTabReconciliationTasks.values {
+            task.cancel()
+        }
+        pendingNativeTabReconciliationTasks.removeAll()
     }
 
     private func schedulePostCreateLifecycleVerification(for token: WindowToken) {

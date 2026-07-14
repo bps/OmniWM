@@ -169,6 +169,18 @@ final class AXManager {
         let windowServerInfoByWindowId: [Int: WindowServerInfo]
     }
 
+    struct AppWindowEnumerationSnapshot {
+        let windows: [(AXWindowRef, pid_t, Int)]
+        let nativeTabTitles: Set<String>
+        let succeeded: Bool
+
+        static let failed = AppWindowEnumerationSnapshot(
+            windows: [],
+            nativeTabTitles: [],
+            succeeded: false
+        )
+    }
+
     private static let systemUIBundleIds: Set<String> = [
         "com.apple.notificationcenterui",
         "com.apple.controlcenter",
@@ -772,7 +784,11 @@ final class AXManager {
     }
 
     func windowsForApp(_ app: NSRunningApplication) async -> [(AXWindowRef, pid_t, Int)] {
-        guard shouldTrack(app) else { return [] }
+        await windowEnumerationSnapshot(for: app).windows
+    }
+
+    func windowEnumerationSnapshot(for app: NSRunningApplication) async -> AppWindowEnumerationSnapshot {
+        guard shouldTrack(app) else { return .failed }
         var callbackGeneration: UInt64?
         do {
             guard let context = try await AppAXContext.getOrCreate(app) else {
@@ -784,11 +800,16 @@ final class AXManager {
                         reason: "context_unavailable"
                     )
                 )
-                return []
+                return .failed
             }
             callbackGeneration = context.callbackGeneration
             let windows = try await context.getWindowsAsync(timeoutSeconds: perAppTimeout)
-            return windows.map { ($0.axRef, app.processIdentifier, $0.axRef.windowId) }
+            let axWindows = windows.map(\.axRef)
+            return AppWindowEnumerationSnapshot(
+                windows: axWindows.map { ($0, app.processIdentifier, $0.windowId) },
+                nativeTabTitles: Self.nativeTabTitles(in: axWindows),
+                succeeded: true
+            )
         } catch {
             WindowAdmissionTrace.record(
                 .init(
@@ -800,7 +821,51 @@ final class AXManager {
                 )
             )
         }
-        return []
+        return .failed
+    }
+
+    private static func nativeTabTitles(in windows: [AXWindowRef]) -> Set<String> {
+        var titles: Set<String> = []
+        for window in windows {
+            collectNativeTabTitles(from: window.element, depth: 3, into: &titles)
+        }
+        return titles
+    }
+
+    private static func collectNativeTabTitles(
+        from element: AXUIElement,
+        depth: Int,
+        into titles: inout Set<String>
+    ) {
+        guard depth >= 0 else { return }
+        let role = stringAttribute(kAXRoleAttribute as String, of: element)
+        if role == "AXTabButton",
+           let title = NativeTabBackingWindowReconciler.normalizedTitle(
+               stringAttribute(kAXTitleAttribute as String, of: element)
+           )
+        {
+            titles.insert(title)
+        }
+        guard depth > 0 else { return }
+        for child in elementArrayAttribute(kAXChildrenAttribute as String, of: element) {
+            collectNativeTabTitles(from: child, depth: depth - 1, into: &titles)
+        }
+    }
+
+    private static func stringAttribute(_ attribute: String, of element: AXUIElement) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else {
+            return nil
+        }
+        return value as? String
+    }
+
+    private static func elementArrayAttribute(_ attribute: String, of element: AXUIElement) -> [AXUIElement] {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else {
+            return []
+        }
+        return value as? [AXUIElement] ?? []
     }
 
     func ensureContext(for app: NSRunningApplication) async -> Bool {
