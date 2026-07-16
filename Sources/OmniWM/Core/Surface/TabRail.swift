@@ -175,13 +175,15 @@ struct TabRailLayout: Equatable {
         let pillRect: CGRect
     }
 
-    static let empty = TabRailLayout(railRect: .zero, items: [])
+    static let empty = TabRailLayout(railRect: .zero, barRect: .zero, items: [])
 
     let railRect: CGRect
+    let barRect: CGRect
     let items: [Item]
 
-    private init(railRect: CGRect, items: [Item]) {
+    private init(railRect: CGRect, barRect: CGRect, items: [Item]) {
         self.railRect = railRect
+        self.barRect = barRect
         self.items = items
     }
 
@@ -209,6 +211,12 @@ struct TabRailLayout: Equatable {
         let railY = bounds.minY + max(0, (bounds.height - totalHeight) / 2)
         let railRect = CGRect(x: bounds.minX, y: railY, width: bounds.width, height: min(bounds.height, totalHeight))
         let visualRailRect = Self.visualRailRect(in: railRect)
+        let barRect = CGRect(
+            x: visualRailRect.minX,
+            y: visualRailRect.minY,
+            width: TabRailMetrics.barThickness,
+            height: visualRailRect.height
+        )
 
         var items: [Item] = []
         items.reserveCapacity(tabCount)
@@ -224,9 +232,9 @@ struct TabRailLayout: Equatable {
                 height: segmentHeight
             ).intersection(railRect)
             let pillRect = CGRect(
-                x: visualRailRect.minX,
+                x: barRect.minX,
                 y: hitRect.minY + TabRailMetrics.segmentVerticalInset,
-                width: visualRailRect.width,
+                width: barRect.width,
                 height: max(0, hitRect.height - TabRailMetrics.segmentVerticalInset * 2)
             )
             guard !hitRect.isNull, hitRect.width > 0, hitRect.height > 0 else { continue }
@@ -234,6 +242,7 @@ struct TabRailLayout: Equatable {
         }
 
         self.railRect = railRect
+        self.barRect = barRect
         self.items = items
     }
 
@@ -612,7 +621,7 @@ private final class TabRailView: NSView {
         guard !layout.items.isEmpty else { return }
         let visualRailRect = TabRailLayout.visualRailRect(in: layout.railRect)
 
-        fillRoundedRect(visualBarRect(in: visualRailRect), color: TabRailMetrics.backgroundColor)
+        fillRoundedRect(layout.barRect, color: TabRailMetrics.backgroundColor)
         fillRect(gutterRect(in: visualRailRect), color: TabRailMetrics.gutterColor)
         fillRect(edgeRect(in: visualRailRect), color: TabRailMetrics.edgeColor)
 
@@ -677,15 +686,6 @@ private final class TabRailView: NSView {
 
     override func accessibilityHelp() -> String? {
         "Click a segment to select that tab."
-    }
-
-    private func visualBarRect(in railRect: CGRect) -> CGRect {
-        CGRect(
-            x: railRect.minX,
-            y: railRect.minY,
-            width: TabRailMetrics.barThickness,
-            height: railRect.height
-        )
     }
 
     private func gutterRect(in railRect: CGRect) -> CGRect {

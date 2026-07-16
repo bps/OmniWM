@@ -58,4 +58,14 @@ final class TabRailTests: XCTestCase {
         })
         XCTAssertTrue(layout.items.allSatisfy { layout.railRect.contains($0.hitRect) })
     }
+
+    func testIndicatorsAreCenteredInVisualBarWithoutShrinkingHitTargets() {
+        let layout = TabRailLayout(tabCount: 4, bounds: CGRect(x: 7, y: 0, width: 20, height: 80))
+
+        XCTAssertEqual(layout.items.count, 4)
+        XCTAssertEqual(layout.barRect.minX, 15)
+        XCTAssertEqual(layout.barRect.width, 10)
+        XCTAssertEqual(layout.items.map(\.pillRect.midX), [20, 20, 20, 20])
+        XCTAssertTrue(layout.items.allSatisfy { $0.hitRect.width > $0.pillRect.width })
+    }
 }
