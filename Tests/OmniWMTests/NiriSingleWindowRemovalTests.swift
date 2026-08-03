@@ -100,7 +100,8 @@ final class NiriSingleWindowRemovalTests: XCTestCase {
                             oldFrames: [
                                 firstToken: oldFirstFrame,
                                 closingToken: oldClosingFrame
-                            ]
+                            ],
+                            removedColumn: true
                         )
                     ]
                 ).first
@@ -144,7 +145,7 @@ final class NiriSingleWindowRemovalTests: XCTestCase {
 
     func testColumnWidthRemovalRestartsPendingViewportAnimation() throws {
         let controller = makeController()
-        controller.settings.niriSingleWindowFit = SingleWindowFit(mode: .columnWidth)
+        controller.settings.niriSingleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
@@ -203,7 +204,8 @@ final class NiriSingleWindowRemovalTests: XCTestCase {
                     removalSeeds: [
                         workspaceId: NiriWindowRemovalSeed(
                             removedNodeIds: [closingNode.id],
-                            oldFrames: [firstToken: oldFirstFrame, closingToken: oldClosingFrame]
+                            oldFrames: [firstToken: oldFirstFrame, closingToken: oldClosingFrame],
+                            removedColumn: true
                         )
                     ]
                 ).first

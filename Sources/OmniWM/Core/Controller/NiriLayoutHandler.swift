@@ -1136,7 +1136,7 @@ enum StructuralMutationOutcome: Equatable {
 
         // Focus recovery can run after the window leaves the world model but
         // before the removal layout pass prunes its stale engine node.
-        guard engine.effectiveSingleWindowFit(in: workspaceId).mode != .columnWidth,
+        guard engine.effectiveSingleWindowFit(in: workspaceId).mode != .containerPrimarySpan,
               let window = node as? NiriWindow,
               window.sizingMode == .normal,
               let column = engine.column(of: window),
