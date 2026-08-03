@@ -63,6 +63,47 @@ build:
 install: build
     ghostty_library_dir="$(./Scripts/ghostty-preflight.sh print-library-dir)"; \
     build_dir="$(DEVELOPER_DIR="{{xcode_developer_dir}}" LIBRARY_PATH="$ghostty_library_dir${LIBRARY_PATH:+:$LIBRARY_PATH}" swiftly run swift build --arch arm64 --show-bin-path)"; \
+    if ! identity_output="$(security find-identity -v -p codesigning)"; then \
+        echo "error: failed to query codesigning identities" >&2; \
+        exit 1; \
+    fi; \
+    requested_identity="${OMNIWM_CODESIGN_IDENTITY:-}"; \
+    requested_matches=0; \
+    apple_development_count=0; \
+    identity=""; \
+    identity_name=""; \
+    while IFS= read -r line; do \
+        if [[ "$line" =~ ^[[:space:]]*[0-9]+\)[[:space:]]+([[:xdigit:]]{40})[[:space:]]+\"(.*)\"$ ]]; then \
+            candidate_hash="${BASH_REMATCH[1]}"; \
+            candidate_name="${BASH_REMATCH[2]}"; \
+            if [[ "$candidate_name" == "Apple Development:"* ]]; then \
+                ((apple_development_count += 1)); \
+                apple_development_hash="$candidate_hash"; \
+                apple_development_name="$candidate_name"; \
+            fi; \
+            if [[ -n "$requested_identity" && ("$requested_identity" == "$candidate_hash" || "$requested_identity" == "$candidate_name") ]]; then \
+                ((requested_matches += 1)); \
+                identity="$candidate_hash"; \
+                identity_name="$candidate_name"; \
+            fi; \
+        fi; \
+    done <<< "$identity_output"; \
+    if [[ -n "$requested_identity" && "$requested_matches" != 1 ]]; then \
+        echo "error: requested codesigning identity matched $requested_matches valid identities: $requested_identity" >&2; \
+        printf '%s\n' "$identity_output" >&2; \
+        exit 1; \
+    fi; \
+    if [[ -z "$requested_identity" ]]; then \
+        if [[ "$apple_development_count" != 1 ]]; then \
+            echo "error: expected exactly one Apple Development codesigning identity; found $apple_development_count" >&2; \
+            echo "Set OMNIWM_CODESIGN_IDENTITY to an exact identity name or SHA-1 hash." >&2; \
+            printf '%s\n' "$identity_output" >&2; \
+            exit 1; \
+        fi; \
+        identity="$apple_development_hash"; \
+        identity_name="$apple_development_name"; \
+    fi; \
+    echo "Signing with: $identity_name ($identity)"; \
     app_name="${OMNIWM_DEV_APP_NAME:-{{dev_app_name}}}"; \
     bundle_id="${OMNIWM_DEV_BUNDLE_ID:-{{dev_bundle_id}}}"; \
     app_dir="$HOME/Applications/$app_name.app"; \
@@ -80,8 +121,6 @@ install: build
     fi; \
     cp Resources/AppIcon.icns "$app_dir/Contents/Resources/AppIcon.icns"; \
     cp -R "$build_dir/OmniWM_OmniWM.bundle" "$app_dir/Contents/Resources/"; \
-    identity="${OMNIWM_CODESIGN_IDENTITY:-{{codesign_identity}}}"; \
-    security find-identity -v -p codesigning | grep -F "$identity" >/dev/null; \
     codesign --force --options runtime --timestamp=none --sign "$identity" "$app_dir/Contents/MacOS/omniwmctl"; \
     codesign --force --options runtime --timestamp=none --entitlements OmniWM.entitlements --sign "$identity" "$app_dir/Contents/MacOS/OmniWM"; \
     codesign --force --options runtime --timestamp=none --entitlements OmniWM.entitlements --sign "$identity" "$app_dir"; \
