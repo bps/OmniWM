@@ -408,6 +408,9 @@ enum StructuralMutationOutcome: Equatable {
         var shouldRequestRelayout = false
 
         controller.workspaceManager.withNiriViewportState(for: workspaceId) { state in
+            let activeColumnIndexBefore = state.activeColumnIndex
+            let viewOffsetBefore = state.viewOffset
+            let rebaseDeltaBefore = state.offsetTransition.rebaseDelta
             activateNode(
                 window,
                 in: workspaceId,
@@ -419,7 +422,11 @@ enum StructuralMutationOutcome: Equatable {
                 )
             )
             shouldStartScrollAnimation = state.hasPendingOffsetAnimation
+            let viewportGeometryChanged = state.activeColumnIndex != activeColumnIndexBefore
+                || state.viewOffset != viewOffsetBefore
+                || state.offsetTransition.rebaseDelta != rebaseDeltaBefore
             shouldRequestRelayout = state.offsetTransition.kind == .jump
+                && viewportGeometryChanged
         }
 
         controller.focusWindow(window.token, origin: .pointerHover)
