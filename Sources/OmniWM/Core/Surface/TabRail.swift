@@ -566,17 +566,10 @@ private final class TabRailWindow: NSPanel {
         railView.update(tabs: info.normalizedTabs, activeVisualIndex: clampedActiveVisualIndex)
 
         let wasVisible = isVisible
-        if forceOrdering || !wasVisible {
+        if forceOrdering || !wasVisible || lastActiveWindowId != info.activeWindowId {
             orderFront(nil)
         }
         syncSurfaceRegistration()
-
-        if let targetWid = info.activeWindowId,
-           forceOrdering || lastActiveWindowId != targetWid || !wasVisible
-        {
-            let wid = UInt32(windowNumber)
-            SkyLight.shared.orderWindow(wid, relativeTo: UInt32(targetWid))
-        }
         lastActiveWindowId = info.activeWindowId
     }
 
