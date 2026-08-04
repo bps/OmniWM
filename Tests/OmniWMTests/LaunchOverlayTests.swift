@@ -20,9 +20,9 @@ final class LaunchOverlayTests: XCTestCase {
         XCTAssertGreaterThan(OmniWMBrandMark.omniWordmarkAspect, 0)
     }
 
-    func testStatusItemImageIsUntinted() {
+    func testStatusItemImageUsesSystemTemplateTinting() {
         let image = OmniWMBrandMark.statusItemImage(pointSize: 18)
-        XCTAssertFalse(image.isTemplate)
+        XCTAssertTrue(image.isTemplate)
         XCTAssertGreaterThan(image.size.width, 0)
     }
 
