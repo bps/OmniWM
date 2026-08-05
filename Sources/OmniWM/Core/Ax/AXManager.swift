@@ -827,7 +827,13 @@ final class AXManager {
     private static func nativeTabTitles(in windows: [AXWindowRef]) -> Set<String> {
         var titles: Set<String> = []
         for window in windows {
-            collectNativeTabTitles(from: window.element, depth: 3, into: &titles)
+            collectNativeTabTitles(
+                from: window.element,
+                depth: 3,
+                parentRole: nil,
+                grandparentRole: nil,
+                into: &titles
+            )
         }
         return titles
     }
@@ -835,20 +841,32 @@ final class AXManager {
     private static func collectNativeTabTitles(
         from element: AXUIElement,
         depth: Int,
+        parentRole: String?,
+        grandparentRole: String?,
         into titles: inout Set<String>
     ) {
         guard depth >= 0 else { return }
         let role = stringAttribute(kAXRoleAttribute as String, of: element)
-        if role == "AXTabButton",
+        if NativeTabBackingWindowReconciler.isNativeWindowTabControl(
+            role: role,
+            parentRole: parentRole,
+            grandparentRole: grandparentRole
+        ),
            let title = NativeTabBackingWindowReconciler.normalizedTitle(
-               stringAttribute(kAXTitleAttribute as String, of: element)
-           )
+                stringAttribute(kAXTitleAttribute as String, of: element)
+            )
         {
             titles.insert(title)
         }
         guard depth > 0 else { return }
         for child in elementArrayAttribute(kAXChildrenAttribute as String, of: element) {
-            collectNativeTabTitles(from: child, depth: depth - 1, into: &titles)
+            collectNativeTabTitles(
+                from: child,
+                depth: depth - 1,
+                parentRole: role,
+                grandparentRole: parentRole,
+                into: &titles
+            )
         }
     }
 
