@@ -5,6 +5,35 @@
 import XCTest
 
 final class NativeTabBackingWindowReconcilerTests: XCTestCase {
+    func testRecognizesGhosttyRadioButtonInWindowLevelTabGroup() {
+        XCTAssertTrue(NativeTabBackingWindowReconciler.isNativeWindowTabControl(
+            role: "AXRadioButton",
+            parentRole: "AXTabGroup",
+            grandparentRole: "AXWindow"
+        ))
+    }
+
+    func testRejectsRadioButtonsOutsideWindowLevelTabGroup() {
+        XCTAssertFalse(NativeTabBackingWindowReconciler.isNativeWindowTabControl(
+            role: "AXRadioButton",
+            parentRole: "AXGroup",
+            grandparentRole: "AXWindow"
+        ))
+        XCTAssertFalse(NativeTabBackingWindowReconciler.isNativeWindowTabControl(
+            role: "AXRadioButton",
+            parentRole: "AXTabGroup",
+            grandparentRole: "AXGroup"
+        ))
+    }
+
+    func testPreservesExistingTabButtonRecognition() {
+        XCTAssertTrue(NativeTabBackingWindowReconciler.isNativeWindowTabControl(
+            role: "AXTabButton",
+            parentRole: nil,
+            grandparentRole: nil
+        ))
+    }
+
     func testRemovesMissingWindowWhoseTitleIsRepresentedByNativeTab() {
         let canonical = WindowToken(pid: 10, windowId: 100)
         let backing = WindowToken(pid: 10, windowId: 101)

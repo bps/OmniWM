@@ -39,6 +39,19 @@ enum NativeTabBackingWindowReconciler {
         }
     }
 
+    static func isNativeWindowTabControl(
+        role: String?,
+        parentRole: String?,
+        grandparentRole: String?
+    ) -> Bool {
+        if role == "AXTabButton" {
+            return true
+        }
+        return role == "AXRadioButton"
+            && parentRole == "AXTabGroup"
+            && grandparentRole == "AXWindow"
+    }
+
     static func normalizedTitle(_ title: String?) -> String? {
         guard let title else { return nil }
         let normalized = title.trimmingCharacters(in: .whitespacesAndNewlines)
