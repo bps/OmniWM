@@ -25,19 +25,26 @@ struct RuleApplicationSection: View {
                 if runningApps.isEmpty {
                     SettingsCaption("No running apps found")
                 } else {
-                    List(selection: $selectedAppId) {
-                        ForEach(runningApps) { app in
-                            RunningAppRow(app: app)
-                                .tag(app.id)
+                    ScrollView(.vertical) {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(runningApps.enumerated()), id: \.element.id) { index, app in
+                                Button {
+                                    selectedAppId = app.id
+                                    selectApp(app)
+                                } label: {
+                                    RunningAppRow(app: app)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                                if index < runningApps.count - 1 {
+                                    Divider()
+                                }
+                            }
                         }
                     }
-                    .frame(maxHeight: 200)
-                    .onChange(of: selectedAppId) { _, selectedAppId in
-                        guard let selectedAppId,
-                              let app = runningApps.first(where: { $0.id == selectedAppId })
-                        else { return }
-                        selectApp(app)
-                    }
+                    .frame(height: min(CGFloat(runningApps.count) * 48, 200))
                 }
             }
             .onAppear {
